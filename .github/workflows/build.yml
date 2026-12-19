@@ -1,7 +1,8 @@
 name: Build
 
 # Every push and pull request: build everything, run the self-tests and a UI smoke test
-# on Windows and Linux. Pushing a tag like v0.1.0 also publishes a GitHub Release.
+# on Windows and Linux. A push to main whose VERSION file names a version that has no
+# release yet publishes that release (tag vX.Y.Z). Pushing a v* tag does the same.
 on:
   push:
     branches: [main]
@@ -25,7 +26,9 @@ jobs:
         id: ver
         shell: pwsh
         run: |
-          if ($env:GITHUB_REF_TYPE -eq 'tag') { $v = $env:GITHUB_REF_NAME.TrimStart('v') } else { $v = "0.0.0-ci.$env:GITHUB_RUN_NUMBER" }
+          if ($env:GITHUB_REF_TYPE -eq 'tag') { $v = $env:GITHUB_REF_NAME.TrimStart('v') }
+          elseif ($env:GITHUB_REF -eq 'refs/heads/main') { $v = (Get-Content VERSION -Raw).Trim() }
+          else { $v = "0.0.0-ci.$env:GITHUB_RUN_NUMBER" }
           "version=$v" >> $env:GITHUB_OUTPUT
 
       - name: Self-tests
@@ -76,7 +79,9 @@ jobs:
       - name: Work out version
         id: ver
         run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then v="${GITHUB_REF_NAME#v}"; else v="0.0.0-ci.$GITHUB_RUN_NUMBER"; fi
+          if [ "$GITHUB_REF_TYPE" = tag ]; then v="${GITHUB_REF_NAME#v}"
+          elif [ "$GITHUB_REF" = refs/heads/main ]; then v="$(tr -d '[:space:]' < VERSION)"
+          else v="0.0.0-ci.$GITHUB_RUN_NUMBER"; fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
 
       - name: Self-tests
@@ -108,17 +113,34 @@ jobs:
           path: dist/*
 
   release:
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     needs: [windows, linux]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v5
+      - name: Decide
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then t="$GITHUB_REF_NAME"; else t="v$(tr -d '[:space:]' < VERSION)"; fi
+          echo "tag=$t" >> "$GITHUB_OUTPUT"
+          if gh release view "$t" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $t already exists; nothing to publish."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/download-artifact@v5
+        if: steps.tag.outputs.publish == 'true'
         with:
           path: dist
           merge-multiple: true
       - name: Create GitHub Release
+        if: steps.tag.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
         run: |
           ls -l dist
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "RDP Launcher $GITHUB_REF_NAME" --generate-notes
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "RDP Launcher $TAG" --generate-notes

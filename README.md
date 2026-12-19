@@ -95,8 +95,9 @@ dotnet publish src/RdpLauncher.App -c Release -r linux-x64 --self-contained -p:P
 dotnet publish src/RdpLauncher.Host -c Release -r win-x64 --self-contained -p:PublishSingleFile=true
 ```
 
-GitHub Actions builds and smoke-tests every push on Windows and Linux. Pushing a tag such as
-`v0.1.0` publishes a release with all downloads.
+GitHub Actions builds and smoke-tests every push on Windows and Linux. To release, change the
+number in `VERSION` and push to `main`: GitHub publishes release `vX.Y.Z` with all downloads, and
+the apps offer the update.
 
 ## Layout
 
