@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Text.Json;
 
 namespace RdpLauncher.Core;
@@ -6,23 +7,27 @@ namespace RdpLauncher.Core;
 public sealed class ProfileStore
 {
     private readonly string _path;
-    public List<Profile> Profiles { get; private set; } = new();
+    public ObservableCollection<Profile> Profiles { get; } = new();
 
     public ProfileStore(string path) => _path = path;
 
     public void Load()
     {
-        if (!File.Exists(_path)) { Profiles = new(); return; }
+        Profiles.Clear();
+        if (!File.Exists(_path)) return;
         var file = JsonSerializer.Deserialize<ProfileFile>(File.ReadAllText(_path), Json.Options);
-        Profiles = file?.Profiles ?? new();
-        foreach (var p in Profiles) Normalize(p);
+        foreach (var p in file?.Profiles ?? new())
+        {
+            Normalize(p);
+            Profiles.Add(p);
+        }
     }
 
     public void Save()
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
         var tmp = _path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(new ProfileFile { Profiles = Profiles }, Json.Options));
+        File.WriteAllText(tmp, JsonSerializer.Serialize(new ProfileFile { Profiles = Profiles.ToList() }, Json.Options));
         File.Move(tmp, _path, overwrite: true);
     }
 
@@ -53,8 +58,8 @@ public sealed class ProfileStore
     private static void Normalize(Profile p)
     {
         p.Display ??= new(); p.Audio ??= new(); p.Devices ??= new(); p.Performance ??= new();
-        p.Program ??= new(); p.Network ??= new(); p.Helper ??= new();
-        p.Display.Monitors ??= new(); p.Devices.DriveLetters ??= new();
+        p.Program ??= new(); p.Network ??= new(); p.Helper ??= new(); p.Linux ??= new();
+        p.Display.Monitors ??= new(); p.Devices.DriveLetters ??= new(); p.Devices.DrivePaths ??= new();
     }
 
     private sealed class ProfileFile

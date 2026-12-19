@@ -1,11 +1,12 @@
 using System.IO.Pipes;
 using System.Text;
 
-namespace RdpLauncher.Windows.Services;
+namespace RdpLauncher.App.Services;
 
 /// <summary>
-/// Lets a second launch of RdpLauncher.exe pass its command line to the running copy,
-/// so shortcuts and stream-deck buttons like "RdpLauncher.exe --connect Laptop" work.
+/// Single instance + command passing. A second launch sends its command line to the running
+/// copy, so shortcuts and stream-deck buttons like "RdpLauncher --connect Laptop" work.
+/// (Named pipes are Unix domain sockets on Linux.)
 /// </summary>
 public static class CommandPipe
 {
@@ -16,9 +17,10 @@ public static class CommandPipe
         try
         {
             using var client = new NamedPipeClientStream(".", PipeName, PipeDirection.Out);
-            client.Connect(2000);
+            client.Connect(400);
             var bytes = Encoding.UTF8.GetBytes(string.Join("\u001f", args));
             client.Write(bytes, 0, bytes.Length);
+            client.Flush();
             return true;
         }
         catch { return false; }

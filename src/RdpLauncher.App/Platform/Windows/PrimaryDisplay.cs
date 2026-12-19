@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace RdpLauncher.Windows.Native;
+namespace RdpLauncher.App.Platform.Windows;
 
 /// <summary>
 /// Changes which local monitor is Windows' primary display. Used as the backup way to pick

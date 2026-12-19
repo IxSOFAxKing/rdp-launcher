@@ -18,6 +18,12 @@ public enum ProgramMode { FullDesktop, RemoteApp, StartProgram }
 /// <summary>RDP "gatewayusagemethod" values.</summary>
 public enum GatewayUsage { DoNotUse = 4, Always = 1, IfDirectFails = 2 }
 
+/// <summary>Which FreeRDP program the Linux client runs.</summary>
+public enum FreeRdpClient { Auto, Sdl, X11 }
+
+/// <summary>How FreeRDP treats the remote computer's certificate (Linux).</summary>
+public enum CertificateMode { TrustFirstUse, Ignore }
+
 /// <summary>
 /// One saved connection. This is also the shared profile format used by the
 /// Windows and Android clients (see docs/profile-format.md). Secrets are never
@@ -41,6 +47,7 @@ public sealed class Profile
     public ProgramSettings Program { get; set; } = new();
     public NetworkSettings Network { get; set; } = new();
     public HelperSettings Helper { get; set; } = new();
+    public LinuxSettings Linux { get; set; } = new();
 
     public override string ToString() => string.IsNullOrWhiteSpace(Name) ? Host : Name;
 }
@@ -89,8 +96,10 @@ public sealed class DeviceSettings
     public bool SmartCards { get; set; }
     public bool ComPorts { get; set; }
     public DriveSharing Drives { get; set; } = DriveSharing.None;
-    /// <summary>Drive letters to share when <see cref="Drives"/> is Selected, e.g. ["C", "D"].</summary>
+    /// <summary>Drive letters to share when <see cref="Drives"/> is Selected, e.g. ["C", "D"] (Windows client).</summary>
     public List<string> DriveLetters { get; set; } = new();
+    /// <summary>Folders to share when <see cref="Drives"/> is Selected, e.g. ["/home/adam"] (Linux client).</summary>
+    public List<string> DrivePaths { get; set; } = new();
     public bool Cameras { get; set; }
     public bool UsbDevices { get; set; }
     public bool Location { get; set; }
@@ -140,4 +149,13 @@ public sealed class HelperSettings
     public int Port { get; set; } = HelperProtocol.DefaultPort;
     /// <summary>Pairing key, protected by the platform (DPAPI on Windows). Never exported.</summary>
     public string? ProtectedKey { get; set; }
+}
+
+/// <summary>Settings only the Linux (FreeRDP) client uses.</summary>
+public sealed class LinuxSettings
+{
+    public FreeRdpClient Client { get; set; } = FreeRdpClient.Auto;
+    public CertificateMode Certificate { get; set; } = CertificateMode.TrustFirstUse;
+    /// <summary>Extra FreeRDP options, one per line, added at the end.</summary>
+    public string ExtraArguments { get; set; } = "";
 }

@@ -1,7 +1,7 @@
 name: Build
 
-# Every push and pull request: build everything and run the self-tests.
-# Pushing a tag like v0.1.0: also publish a GitHub Release with the downloads.
+# Every push and pull request: build everything, run the self-tests and a UI smoke test
+# on Windows and Linux. Pushing a tag like v0.1.0 also publishes a GitHub Release.
 on:
   push:
     branches: [main]
@@ -17,7 +17,6 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
-
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '8.0.x'
@@ -26,19 +25,17 @@ jobs:
         id: ver
         shell: pwsh
         run: |
-          if ($env:GITHUB_REF_TYPE -eq 'tag') { $v = $env:GITHUB_REF_NAME.TrimStart('v') }
-          else { $v = "0.0.0-ci.$env:GITHUB_RUN_NUMBER" }
+          if ($env:GITHUB_REF_TYPE -eq 'tag') { $v = $env:GITHUB_REF_NAME.TrimStart('v') } else { $v = "0.0.0-ci.$env:GITHUB_RUN_NUMBER" }
           "version=$v" >> $env:GITHUB_OUTPUT
-          Write-Host "Version $v"
 
       - name: Self-tests
         run: dotnet run --project tests/RdpLauncher.SelfTest -c Release
 
-      - name: Publish client (RdpLauncher.exe)
+      - name: Publish app (RdpLauncher.exe)
         run: >
-          dotnet publish src/RdpLauncher.Windows -c Release -r win-x64 --self-contained true
+          dotnet publish src/RdpLauncher.App -c Release -r win-x64 --self-contained true
           -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
-          -p:Version=${{ steps.ver.outputs.version }} -o out/client
+          -p:Version=${{ steps.ver.outputs.version }} -o out/app
 
       - name: Publish host helper (RdpLauncherHost.exe)
         run: >
@@ -46,24 +43,82 @@ jobs:
           -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true
           -p:Version=${{ steps.ver.outputs.version }} -o out/host
 
+      - name: UI smoke test
+        shell: pwsh
+        env:
+          RDPL_DATA_DIR: ${{ runner.temp }}\rdpl-smoke
+        run: |
+          $p = Start-Process -FilePath out/app/RdpLauncher.exe -ArgumentList '--smoke-test' -PassThru -RedirectStandardOutput smoke.out -RedirectStandardError smoke.err
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Error 'Smoke test timed out' }
+          Get-Content smoke.out, smoke.err -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { Write-Error "Smoke test failed ($($p.ExitCode))" }
+
       - name: Collect downloads
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item out/client/RdpLauncher.exe dist/
-          Copy-Item out/host/RdpLauncherHost.exe dist/
-          Copy-Item scripts/install-host.ps1, scripts/uninstall-host.ps1 dist/
+          Copy-Item out/app/RdpLauncher.exe, out/host/RdpLauncherHost.exe, scripts/install-host.ps1, scripts/uninstall-host.ps1 dist/
           Get-ChildItem dist | Format-Table Name, Length
 
       - uses: actions/upload-artifact@v5
         with:
-          name: rdp-launcher-${{ steps.ver.outputs.version }}
+          name: windows
           path: dist/*
 
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Work out version
+        id: ver
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then v="${GITHUB_REF_NAME#v}"; else v="0.0.0-ci.$GITHUB_RUN_NUMBER"; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Self-tests
+        run: dotnet run --project tests/RdpLauncher.SelfTest -c Release
+
+      - name: Publish app (rdp-launcher-linux-x64)
+        run: >
+          dotnet publish src/RdpLauncher.App -c Release -r linux-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
+          -p:Version=${{ steps.ver.outputs.version }} -o out/app
+
+      - name: UI smoke test
+        env:
+          RDPL_DATA_DIR: ${{ runner.temp }}/rdpl-smoke
+        run: |
+          sudo apt-get install -y -qq xvfb >/dev/null
+          timeout 120 xvfb-run -a out/app/RdpLauncher --smoke-test
+
+      - name: Collect downloads
+        run: |
+          mkdir -p dist
+          cp out/app/RdpLauncher dist/rdp-launcher-linux-x64
+          cp scripts/install-linux.sh dist/
+          ls -l dist
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: linux
+          path: dist/*
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          path: dist
+          merge-multiple: true
       - name: Create GitHub Release
-        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: pwsh
         run: |
-          gh release create $env:GITHUB_REF_NAME dist/* --title "RDP Launcher $env:GITHUB_REF_NAME" --generate-notes
+          ls -l dist
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "RDP Launcher $GITHUB_REF_NAME" --generate-notes

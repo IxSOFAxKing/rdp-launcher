@@ -210,6 +210,105 @@ await Test("Helper API end to end (localhost)", async () =>
     await Task.WhenAny(run, Task.Delay(2000));
 });
 
+await Test("FreeRDP options: multi-monitor, audio, devices, keyboard", () =>
+{
+    var p = new Profile { Name = "Desk", Host = "desktop.lan", Port = 3390, Username = @"DESKTOP\adam" };
+    p.Display.Monitors = new() { new() { DeviceName = "DP-1" }, new() { DeviceName = "DP-2" } };
+    p.Display.MainMonitor = "DP-2";
+    p.Audio.Playback = AudioPlayback.ThisDevice; p.Audio.Microphone = true;
+    p.Devices.Drives = DriveSharing.Selected; p.Devices.DrivePaths = new() { "/home/adam", "/mnt/media/" };
+    p.Devices.UsbDevices = true;
+    p.Keyboard = KeyboardCombos.ThisDevice;
+    var a = FreeRdpArgsBuilder.Build(p, new[] { 1, 0 }, "s3cret\npw");
+    Check("host + port", a.Contains("/v:desktop.lan") && a.Contains("/port:3390"));
+    Check("user", a.Contains(@"/u:DESKTOP\adam"));
+    Check("password, newline stripped", a.Contains("/p:s3cretpw"));
+    Check("fullscreen multimon main first", a.Contains("/f") && a.Contains("/multimon") && a.Contains("/monitors:1,0"));
+    Check("sound + mic", a.Contains("/sound") && a.Contains("/microphone"));
+    Check("drives", a.Contains("/drive:adam,/home/adam") && a.Contains("/drive:media,/mnt/media/"), string.Join(" ", a));
+    Check("usb", a.Contains("/usb:auto"));
+    Check("no keyboard grab", a.Contains("-grab-keyboard"));
+    Check("bpp 32", a.Contains("/bpp:32"));
+    Check("tofu cert", a.Contains("/cert:tofu"));
+    Check("redacted", FreeRdpArgsBuilder.Redact(a).Contains("/p:********") && !FreeRdpArgsBuilder.Redact(a).Any(x => x.Contains("s3cret")));
+    return Task.CompletedTask;
+});
+
+await Test("FreeRDP options: windowed, remote audio, RemoteApp, gateway, extras", () =>
+{
+    var p = new Profile { Host = "pc" };
+    p.Display.Mode = DisplayMode.Windowed; p.Display.WindowWidth = 1280; p.Display.WindowHeight = 800;
+    p.Audio.Playback = AudioPlayback.RemoteComputer;
+    p.Performance.Quality = ConnectionQuality.Lan; p.Performance.Wallpaper = false;
+    p.Network.GatewayHost = "gw"; p.Network.GatewayUsage = GatewayUsage.IfDirectFails;
+    p.Linux.ExtraArguments = "/log-level:DEBUG\n\n +gfx ";
+    var a = FreeRdpArgsBuilder.Build(p, null, null);
+    Check("windowed size", a.Contains("/size:1280x800") && !a.Contains("/f"));
+    Check("audio on server", a.Contains("/audio-mode:server"));
+    Check("lan + wallpaper off", a.Contains("/network:lan") && a.Contains("-wallpaper"));
+    Check("gateway detect", a.Contains("/gateway:g:gw,usage-method:detect"));
+    Check("extras appended", a[^2] == "/log-level:DEBUG" && a[^1] == "+gfx");
+    Check("no password arg", !a.Any(x => x.StartsWith("/p:")));
+    Check("keyboard grabbed by default only in full screen", a.Contains("-grab-keyboard"));
+
+    p.Program.Mode = ProgramMode.RemoteApp; p.Program.Path = @"C:\Windows\notepad.exe";
+    a = FreeRdpArgsBuilder.Build(p, new[] { 0, 1 }, null);
+    Check("remoteapp", a.Contains(@"/app:program:C:\Windows\notepad.exe,name:notepad") && !a.Contains("/multimon"));
+    return Task.CompletedTask;
+});
+
+await Test("Monitor resolver", () =>
+{
+    var mons = new List<LocalMonitor>
+    {
+        new(0, "eDP-1", "Laptop", 0, 0, 1920, 1200, true),
+        new(1, "DP-1", "Ultrawide", 1920, 0, 3440, 1440, false),
+        new(2, "DP-2", "Portrait", 5360, 0, 1440, 2560, false),
+    };
+    var p = new Profile();
+    p.Display.Monitors = new() { new() { DeviceName = "DP-2" }, new() { DeviceName = "DP-1" }, new() { DeviceName = "HDMI-9" } };
+    p.Display.MainMonitor = "DP-1";
+    Check("selected, main first, missing ignored", string.Join(",", MonitorResolver.ResolveIds(p, mons)!) == "1,2");
+    p.Display.Monitors[0].RdpIdOverride = 7;
+    Check("override used", string.Join(",", MonitorResolver.ResolveIds(p, mons)!) == "1,7");
+    p.Display.UseAllMonitors = true; p.Display.MainMonitor = null;
+    Check("all screens", string.Join(",", MonitorResolver.ResolveIds(p, mons)!) == "0,1,7");
+    Check("default main is this device's main", MonitorResolver.MainDevice(p, mons) == "eDP-1");
+    p.Display.UseAllMonitors = false; p.Display.Monitors.Clear();
+    Check("nothing selected = single screen", MonitorResolver.ResolveIds(p, mons) is null);
+    return Task.CompletedTask;
+});
+
+await Test("Linux monitor parsing", () =>
+{
+    var free = LinuxMonitorParsing.ParseFreeRdpList(
+        "     [0] 1920x1200\t+0+0\n  *  [1] 3440x1440\t+1920+0\n     [2] 1440x2560 +5360+-200\nnoise\n");
+    Check("three monitors", free.Count == 3);
+    Check("primary star", free[1].Primary && !free[0].Primary);
+    Check("negative y", free[2].Y == -200);
+    var kjson = """
+    {"outputs":[
+      {"name":"eDP-1","enabled":true,"connected":true,"priority":2,"pos":{"x":0,"y":0},"size":{"width":1920,"height":1200},"rotation":1,"model":"Panel"},
+      {"name":"DP-1","enabled":true,"connected":true,"priority":1,"pos":{"x":1920,"y":0},"size":{"width":3440,"height":1440},"rotation":1,"vendor":"Dell","model":"U3419W"},
+      {"name":"DP-2","enabled":true,"connected":true,"priority":3,"pos":{"x":5360,"y":-200},"size":{"width":2560,"height":1440},"rotation":2},
+      {"name":"HDMI-1","enabled":false,"connected":true,"pos":{"x":0,"y":0},"size":{"width":1,"height":1}}
+    ]}
+    """;
+    var k = LinuxMonitorParsing.ParseKScreen(kjson);
+    Check("kscreen enabled only", k.Count == 3);
+    Check("portrait swapped", k[2].Width == 1440 && k[2].Height == 2560);
+    Check("priority 1 is primary", k[1].IsPrimary && !k[0].IsPrimary);
+    var combined = LinuxMonitorParsing.Combine(free, k);
+    Check("names matched by position", combined[0].DeviceName == "eDP-1" && combined[1].DeviceName == "DP-1" && combined[2].DeviceName == "DP-2");
+    Check("model", combined[1].Model == "Dell U3419W");
+    var noKde = LinuxMonitorParsing.Combine(free, new());
+    Check("fallback names", noKde[0].DeviceName == "screen-0" && noKde[1].IsPrimary);
+    // Positions differ (e.g. scaling) but counts match: fall back to left-to-right order.
+    var shifted = LinuxMonitorParsing.Combine(free.Select(f => (f.Id, f.X * 2, f.Y, f.Width, f.Height, f.Primary)).ToList(), k);
+    Check("order fallback", shifted[2].DeviceName == "DP-2");
+    return Task.CompletedTask;
+});
+
 Console.WriteLine();
 Console.WriteLine(failures == 0 ? $"All {passed} checks passed." : $"{failures} failed, {passed} passed.");
 return failures == 0 ? 0 : 1;

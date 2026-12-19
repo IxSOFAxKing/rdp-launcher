@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace RdpLauncher.Windows.Native;
+namespace RdpLauncher.App.Platform.Windows;
 
 /// <summary>
 /// Saves Remote Desktop passwords in Windows Credential Manager under "TERMSRV/host",

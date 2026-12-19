@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace RdpLauncher.Windows.Native;
+namespace RdpLauncher.App.Platform.Windows;
 
 /// <summary>Encrypts small secrets (the helper pairing key) for the current Windows user.</summary>
 public static class Dpapi

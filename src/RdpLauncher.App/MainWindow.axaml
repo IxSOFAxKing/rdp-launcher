@@ -1,0 +1,274 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="RdpLauncher.App.MainWindow"
+        Title="RDP Launcher" Width="1060" Height="780" MinWidth="880" MinHeight="600"
+        Icon="/Assets/app.png" WindowStartupLocation="CenterScreen" FontSize="13">
+    <Grid ColumnDefinitions="250,*">
+
+        <!-- Connections -->
+        <DockPanel Grid.Column="0" Background="{StaticResource Sidebar}">
+            <TextBlock DockPanel.Dock="Top" Text="Connections" FontSize="17" FontWeight="SemiBold" Margin="14,16,14,8" />
+            <StackPanel DockPanel.Dock="Bottom" Margin="10">
+                <WrapPanel>
+                    <Button Content="New" Click="AddProfile_Click" />
+                    <Button Content="Duplicate" Click="DuplicateProfile_Click" />
+                    <Button Content="Delete" Click="DeleteProfile_Click" />
+                    <Button Content="Import…" Click="ImportProfile_Click" />
+                    <Button Content="Export…" Click="ExportProfile_Click" />
+                    <Button Content="Shortcut" Click="Shortcut_Click" ToolTip.Tip="Make a one-click launcher that connects this connection" />
+                </WrapPanel>
+                <Button Content="App settings…" Click="Settings_Click" Margin="0,6,0,0" />
+                <TextBlock x:Name="VersionText" Classes="hint" Margin="2,8,0,0" />
+            </StackPanel>
+            <ListBox x:Name="ProfileList" Margin="8,0" Background="Transparent"
+                     SelectionChanged="ProfileList_SelectionChanged" DoubleTapped="ProfileList_DoubleTapped" />
+        </DockPanel>
+
+        <!-- Editor -->
+        <Grid Grid.Column="1" x:Name="Editor" Margin="18,12,18,12" RowDefinitions="Auto,*,Auto">
+            <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                <TextBlock Text="Name" VerticalAlignment="Center" Margin="0,0,10,0" />
+                <TextBox x:Name="NameBox" FontSize="16" Text="{Binding Name}" LostFocus="NameBox_LostFocus" />
+            </DockPanel>
+
+            <TabControl Grid.Row="1" x:Name="Tabs">
+                <!-- Connection -->
+                <TabItem Header="Connection">
+                    <ScrollViewer>
+                        <StackPanel Margin="10" MaxWidth="580" HorizontalAlignment="Left">
+                            <TextBlock Classes="label" Text="Computer name or IP address" />
+                            <TextBox Text="{Binding Host}" />
+                            <TextBlock Classes="label" Text="Port" />
+                            <NumericUpDown Value="{Binding Port}" Minimum="1" Maximum="65535" FormatString="0" Width="150" HorizontalAlignment="Left" />
+                            <TextBlock Classes="label" Text="User name (e.g. adam, DESKTOP\adam, or your Microsoft account email)" />
+                            <TextBox Text="{Binding Username}" />
+
+                            <TextBlock Classes="section" Text="Password" />
+                            <TextBlock x:Name="PasswordHint" Classes="hint" />
+                            <TextBox x:Name="PasswordBox" PasswordChar="●" Watermark="Type the password to save it" />
+                            <WrapPanel Margin="0,6,0,0">
+                                <Button Content="Save password" Click="SavePassword_Click" />
+                                <Button Content="Remove saved password" Click="RemovePassword_Click" />
+                            </WrapPanel>
+                            <TextBlock x:Name="PasswordStatus" Classes="hint" />
+
+                            <CheckBox Content="Connect to the admin (console) session" IsChecked="{Binding AdminSession}" Margin="0,10,0,0" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- Displays -->
+                <TabItem Header="Displays">
+                    <ScrollViewer>
+                        <StackPanel Margin="10">
+                            <TextBlock Classes="hint" Text="Click a screen to use it. Right-click it (or pick “Main” below) to make it the remote computer's main display." />
+                            <Border BorderBrush="#D5DAE1" BorderThickness="1" CornerRadius="4" Background="#FAFBFC" Height="190">
+                                <Canvas x:Name="MonitorCanvas" ClipToBounds="True" />
+                            </Border>
+                            <WrapPanel Margin="0,8,0,0">
+                                <Button Content="Identify screens" Click="Identify_Click" />
+                                <Button x:Name="RdpNumbersButton" Content="Show Remote Desktop's numbers (mstsc /l)" Click="RdpNumbers_Click" />
+                                <Button Content="Refresh" Click="RefreshMonitors_Click" />
+                            </WrapPanel>
+                            <CheckBox x:Name="UseAllMonitors" Content="Use all screens" IsChecked="{Binding Display.UseAllMonitors}" Click="UseAllMonitors_Click" />
+                            <StackPanel x:Name="MonitorRows" Margin="0,6,0,0" />
+                            <TextBlock x:Name="MonitorHint" Classes="hint" />
+                            <CheckBox x:Name="SwapPrimaryCheck" IsChecked="{Binding Display.SwapLocalPrimary}"
+                                      Content="Backup method for the main display: make it this PC's main display while connected (switches back afterwards)" />
+
+                            <TextBlock Classes="section" Text="Window" />
+                            <Grid ColumnDefinitions="190,*" RowDefinitions="Auto,Auto,Auto,Auto">
+                                <TextBlock Text="Mode" VerticalAlignment="Center" />
+                                <ComboBox x:Name="DisplayModeCombo" Grid.Column="1" Width="260" Margin="0,3" />
+                                <TextBlock Grid.Row="1" Text="Window size (when windowed)" VerticalAlignment="Center" />
+                                <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,3">
+                                    <NumericUpDown Value="{Binding Display.WindowWidth}" Minimum="200" Maximum="8192" Increment="10" FormatString="0" Width="130" />
+                                    <TextBlock Text=" × " VerticalAlignment="Center" />
+                                    <NumericUpDown Value="{Binding Display.WindowHeight}" Minimum="200" Maximum="8192" Increment="10" FormatString="0" Width="130" />
+                                </StackPanel>
+                                <TextBlock Grid.Row="2" Text="Scaling" VerticalAlignment="Center" />
+                                <ComboBox x:Name="ScaleCombo" Grid.Row="2" Grid.Column="1" Width="260" Margin="0,3" />
+                                <TextBlock Grid.Row="3" Text="Colors" VerticalAlignment="Center" />
+                                <ComboBox x:Name="ColorCombo" Grid.Row="3" Grid.Column="1" Width="260" Margin="0,3" />
+                            </Grid>
+                            <CheckBox Content="Resize the remote desktop when the window changes size" IsChecked="{Binding Display.DynamicResolution}" />
+                            <CheckBox Content="Shrink to fit the window (smart sizing)" IsChecked="{Binding Display.SmartSizing}" />
+                            <CheckBox x:Name="ConnBar" Content="Show the connection bar in full screen" IsChecked="{Binding Display.ShowConnectionBar}" />
+                            <CheckBox Content="Keep the connection bar pinned" Margin="24,1,0,1"
+                                      IsEnabled="{Binding #ConnBar.IsChecked}" IsChecked="{Binding Display.PinConnectionBar}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- Audio & devices -->
+                <TabItem Header="Audio &amp; devices">
+                    <ScrollViewer>
+                        <StackPanel Margin="10" MaxWidth="580" HorizontalAlignment="Left">
+                            <TextBlock Classes="section" Text="Sound" Margin="0,0,0,6" />
+                            <TextBlock Classes="label" Text="Play the remote computer's sound" />
+                            <ComboBox x:Name="AudioCombo" Width="320" />
+                            <CheckBox Content="Send my microphone to the remote computer" IsChecked="{Binding Audio.Microphone}" Margin="0,6,0,0" />
+
+                            <TextBlock Classes="section" Text="Share with the remote computer" />
+                            <CheckBox Content="Clipboard (copy and paste)" IsChecked="{Binding Devices.Clipboard}" />
+                            <CheckBox Content="Printers" IsChecked="{Binding Devices.Printers}" />
+                            <CheckBox Content="Webcams" IsChecked="{Binding Devices.Cameras}" />
+                            <CheckBox Content="USB devices (supported devices only)" IsChecked="{Binding Devices.UsbDevices}" />
+                            <CheckBox Content="Smart cards" IsChecked="{Binding Devices.SmartCards}" />
+                            <CheckBox Content="Serial (COM) ports" IsChecked="{Binding Devices.ComPorts}" />
+                            <CheckBox x:Name="LocationCheck" Content="My location (Windows only)" IsChecked="{Binding Devices.Location}" />
+
+                            <TextBlock Classes="section" Text="Drives and folders" />
+                            <ComboBox x:Name="DrivesCombo" Width="320" />
+                            <TextBlock x:Name="DriveListLabel" Classes="label" />
+                            <TextBox x:Name="DriveListBox" LostFocus="DriveListBox_LostFocus" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- Keyboard & speed -->
+                <TabItem Header="Keyboard &amp; speed">
+                    <ScrollViewer>
+                        <StackPanel Margin="10" MaxWidth="580" HorizontalAlignment="Left">
+                            <TextBlock Classes="section" Text="Windows key combinations (Alt+Tab, Win key…)" Margin="0,0,0,6" />
+                            <ComboBox x:Name="KeyboardCombo" Width="320" />
+
+                            <TextBlock Classes="section" Text="Connection speed" />
+                            <ComboBox x:Name="QualityCombo" Width="320" />
+                            <TextBlock Classes="hint" Text="Auto-detect picks the best settings itself. The boxes below only matter for the other choices." />
+                            <CheckBox Content="Desktop background" IsChecked="{Binding Performance.Wallpaper}" />
+                            <CheckBox Content="Font smoothing" IsChecked="{Binding Performance.FontSmoothing}" />
+                            <CheckBox Content="Desktop composition (transparency, shadows)" IsChecked="{Binding Performance.DesktopComposition}" />
+                            <CheckBox Content="Show window contents while dragging" IsChecked="{Binding Performance.WindowContentsWhileDragging}" />
+                            <CheckBox Content="Menu and window animation" IsChecked="{Binding Performance.MenuAnimations}" />
+                            <CheckBox Content="Visual styles" IsChecked="{Binding Performance.VisualStyles}" />
+                            <CheckBox Content="Bitmap caching" IsChecked="{Binding Performance.BitmapCaching}" />
+                            <CheckBox Content="Compression" IsChecked="{Binding Performance.Compression}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- Programs -->
+                <TabItem Header="Programs">
+                    <ScrollViewer>
+                        <StackPanel Margin="10" MaxWidth="580" HorizontalAlignment="Left">
+                            <TextBlock Classes="label" Text="What to open" />
+                            <ComboBox x:Name="ProgramModeCombo" Width="360" />
+                            <TextBlock Classes="hint" Margin="0,8,0,8"
+                                       Text="Single program (RemoteApp): the program shows as a normal window here, without the remote desktop. On the remote computer, run install-host.ps1 with -AllowAnyRemoteApp first.&#10;&#10;Full desktop + start a program: opens the desktop and runs the program. Windows 10/11 Pro may ignore this; Windows Server always supports it." />
+                            <TextBlock Classes="label" Text="Program path on the remote computer" />
+                            <TextBox Text="{Binding Program.Path}" Watermark="C:\Program Files\App\app.exe" />
+                            <TextBlock Classes="label" Text="Arguments" />
+                            <TextBox Text="{Binding Program.Arguments}" />
+                            <TextBlock Classes="label" Text="Start in folder (full desktop + program only)" />
+                            <TextBox Text="{Binding Program.WorkingDirectory}" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- Network -->
+                <TabItem Header="Network">
+                    <ScrollViewer>
+                        <StackPanel Margin="10" MaxWidth="580" HorizontalAlignment="Left">
+                            <TextBlock Classes="section" Text="Wake-on-LAN" Margin="0,0,0,6" />
+                            <CheckBox Content="Wake the computer before connecting if it's asleep" IsChecked="{Binding Network.WakeOnLan}" />
+                            <TextBlock Classes="label" Text="MAC address (install-host.ps1 prints it)" />
+                            <TextBox Width="240" HorizontalAlignment="Left" Text="{Binding Network.MacAddress}" Watermark="00-11-22-33-44-55" />
+                            <TextBlock Classes="label" Text="Broadcast address" />
+                            <TextBox Width="240" HorizontalAlignment="Left" Text="{Binding Network.BroadcastAddress}" />
+                            <StackPanel Orientation="Horizontal" Spacing="16">
+                                <StackPanel>
+                                    <TextBlock Classes="label" Text="Port" />
+                                    <NumericUpDown Value="{Binding Network.WakePort}" Minimum="1" Maximum="65535" FormatString="0" Width="130" />
+                                </StackPanel>
+                                <StackPanel>
+                                    <TextBlock Classes="label" Text="Wait up to (seconds)" />
+                                    <NumericUpDown Value="{Binding Network.WaitForHostSeconds}" Minimum="5" Maximum="600" FormatString="0" Width="130" />
+                                </StackPanel>
+                            </StackPanel>
+                            <Button Content="Wake now" Click="WakeNow_Click" Margin="0,8,0,0" />
+
+                            <TextBlock Classes="section" Text="Reconnecting" />
+                            <CheckBox x:Name="ReconnectCheck" Content="Reconnect automatically if the connection drops" IsChecked="{Binding Network.AutoReconnect}" />
+                            <StackPanel Orientation="Horizontal" Margin="24,2,0,4" IsEnabled="{Binding #ReconnectCheck.IsChecked}">
+                                <TextBlock Text="Attempts " VerticalAlignment="Center" />
+                                <NumericUpDown Value="{Binding Network.ReconnectRetries}" Minimum="1" Maximum="100" FormatString="0" Width="130" />
+                            </StackPanel>
+                            <CheckBox Content="When a session closes, show a notification I can click to reconnect" IsChecked="{Binding Network.AskToReconnect}" />
+
+                            <TextBlock Classes="section" Text="Remote Desktop Gateway" />
+                            <TextBlock Classes="hint" Text="Only needed to connect from outside your home network through an RD Gateway server." />
+                            <TextBlock Classes="label" Text="Gateway server" />
+                            <TextBox Text="{Binding Network.GatewayHost}" />
+                            <TextBlock Classes="label" Text="Use the gateway" />
+                            <ComboBox x:Name="GatewayCombo" Width="320" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- Linux (FreeRDP) -->
+                <TabItem Header="Linux" x:Name="LinuxTab">
+                    <ScrollViewer>
+                        <StackPanel Margin="10" MaxWidth="580" HorizontalAlignment="Left">
+                            <TextBlock Classes="hint" Text="On Linux, RDP Launcher runs FreeRDP 3. These settings only apply there." />
+                            <TextBlock Classes="label" Text="FreeRDP program" />
+                            <ComboBox x:Name="FreeRdpClientCombo" Width="360" />
+                            <TextBlock Classes="hint" Text="If several screens show the same picture or only one screen is used, try the other program. Multi-screen RDP on KDE Wayland has known FreeRDP bugs." />
+                            <TextBlock Classes="label" Text="Remote computer's certificate" />
+                            <ComboBox x:Name="CertificateCombo" Width="360" />
+                            <TextBlock Classes="label" Text="Extra FreeRDP options (one per line, advanced)" />
+                            <TextBox Text="{Binding Linux.ExtraArguments}" AcceptsReturn="True" Height="90" TextWrapping="NoWrap" FontFamily="monospace" />
+                            <WrapPanel Margin="0,8,0,0">
+                                <Button Content="Show the FreeRDP command" Click="ShowCommand_Click" />
+                                <Button Content="Open the last session log" Click="OpenLog_Click" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+
+                <!-- Host helper -->
+                <TabItem Header="Host helper">
+                    <ScrollViewer>
+                        <StackPanel Margin="10" MaxWidth="580" HorizontalAlignment="Left">
+                            <TextBlock Classes="hint" Margin="0,0,0,10"
+                                       Text="The host helper runs on the computer you connect to. It powers “Disconnect &amp; leave unlocked”: the session moves to that computer's own screen instead of the sign-in screen.&#10;&#10;Set it up once there: download install-host.ps1 from the GitHub release and run it in an admin PowerShell. It prints the pairing key to paste here." />
+                            <CheckBox Content="Use the host helper for this connection" IsChecked="{Binding Helper.Enabled}" />
+                            <TextBlock Classes="label" Text="Helper address (leave empty to use the computer address)" />
+                            <TextBox Text="{Binding Helper.Address}" />
+                            <TextBlock Classes="label" Text="Helper port" />
+                            <NumericUpDown Value="{Binding Helper.Port}" Minimum="1" Maximum="65535" FormatString="0" Width="150" HorizontalAlignment="Left" />
+                            <TextBlock Classes="label" Text="Pairing key" />
+                            <TextBox x:Name="HelperKeyBox" PasswordChar="●" />
+                            <WrapPanel Margin="0,6,0,0">
+                                <Button Content="Save key" Click="SaveHelperKey_Click" />
+                                <Button Content="Test connection" Click="TestHelper_Click" />
+                            </WrapPanel>
+                            <TextBlock x:Name="HelperStatusText" Classes="hint" />
+                            <TextBlock x:Name="HotkeyHint" Classes="hint" Margin="0,10,0,0" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+
+            <!-- Bottom bar -->
+            <DockPanel Grid.Row="2" Margin="0,12,0,0">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="Save" Click="Save_Click" />
+                    <Button x:Name="LeaveUnlockedButton" Content="Disconnect &amp; leave unlocked" Click="LeaveUnlocked_Click" />
+                    <Button Content="Connect" Classes="primary" Click="Connect_Click" MinWidth="110" Margin="0,0,0,6" HorizontalContentAlignment="Center" />
+                </StackPanel>
+                <TextBlock x:Name="StatusText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{StaticResource Muted}" Margin="0,0,12,6" />
+            </DockPanel>
+        </Grid>
+
+        <!-- Shown when there are no connections -->
+        <Border x:Name="EmptyState" Grid.Column="1" Background="White" IsVisible="False">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="400" Spacing="8">
+                <TextBlock Text="No connections yet" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                <TextBlock Classes="hint" TextAlignment="Center"
+                           Text="Add the computer you want to remote into. You can pick screens, audio and everything else after." />
+                <Button Content="Add a connection" Classes="primary" HorizontalAlignment="Center" Click="AddProfile_Click" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>
