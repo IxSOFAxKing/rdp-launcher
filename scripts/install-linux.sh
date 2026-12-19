@@ -5,7 +5,7 @@
 #   or: bash install-linux.sh
 #
 # Puts the program in ~/.local/bin/rdp-launcher, adds it to the app menu, and checks that
-# FreeRDP 3, the keyring tool and KDE's screen tool are installed.
+# FreeRDP 3 and KDE's screen tool are installed.
 set -euo pipefail
 
 REPO="IxSOFAxKing/rdp-launcher"
@@ -33,7 +33,6 @@ echo "Installed $("$TARGET" --version 2>/dev/null || echo '') to $TARGET"
 # Dependencies
 missing=()
 command -v sdl-freerdp3 >/dev/null 2>&1 || command -v xfreerdp3 >/dev/null 2>&1 || missing+=("freerdp")
-command -v secret-tool >/dev/null 2>&1 || missing+=("libsecret")
 command -v notify-send >/dev/null 2>&1 || missing+=("libnotify")
 command -v kscreen-doctor >/dev/null 2>&1 || missing+=("libkscreen")
 
@@ -48,7 +47,7 @@ if ((${#missing[@]})); then
             echo "Install them later with: sudo pacman -S --needed ${missing[*]}"
         fi
     else
-        echo "Install them with your package manager (FreeRDP 3, libsecret/secret-tool, libnotify, kscreen)."
+        echo "Install them with your package manager (FreeRDP 3, libnotify, kscreen)."
     fi
 fi
 

@@ -309,6 +309,35 @@ await Test("Linux monitor parsing", () =>
     return Task.CompletedTask;
 });
 
+await Test("Local secret store", () =>
+{
+    var dir = Path.Combine(Path.GetTempPath(), $"rdpl-secrets-{Guid.NewGuid():N}");
+    var secretsPath = Path.Combine(dir, "cfg", "secrets.json");
+    var keyPath = Path.Combine(dir, "data", "secrets.key");
+    var store = new LocalSecretStore(secretsPath, keyPath);
+    var name = LocalSecretStore.PasswordName(" Desktop.LAN ", "adam");
+    Check("empty", !store.Has(name) && store.Get(name) is null);
+    store.Set(name, "p@ss wörd");
+    store.Set(LocalSecretStore.HelperKeyName("abc"), "KEY");
+    var again = new LocalSecretStore(secretsPath, keyPath);
+    Check("round trip after reload", again.Get(LocalSecretStore.PasswordName("desktop.lan", "adam")) == "p@ss wörd");
+    Check("second entry", again.Get(LocalSecretStore.HelperKeyName("abc")) == "KEY");
+    Check("not stored in plain text", !File.ReadAllText(secretsPath).Contains("p@ss"));
+    if (!OperatingSystem.IsWindows())
+    {
+        var mode = File.GetUnixFileMode(secretsPath);
+        var keyMode = File.GetUnixFileMode(keyPath);
+        var privateOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        Check("files are 600", mode == privateOnly && keyMode == privateOnly, $"{mode} {keyMode}");
+    }
+    again.Remove(name);
+    Check("removed", !new LocalSecretStore(secretsPath, keyPath).Has(name));
+    File.WriteAllText(keyPath, Convert.ToBase64String(new byte[32]));
+    Check("wrong key returns null, no crash", new LocalSecretStore(secretsPath, keyPath).Get(LocalSecretStore.HelperKeyName("abc")) is null);
+    Directory.Delete(dir, true);
+    return Task.CompletedTask;
+});
+
 Console.WriteLine();
 Console.WriteLine(failures == 0 ? $"All {passed} checks passed." : $"{failures} failed, {passed} passed.");
 return failures == 0 ? 0 : 1;

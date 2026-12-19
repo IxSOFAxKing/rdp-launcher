@@ -22,8 +22,10 @@ An Android client is planned.
 - Everything else Remote Desktop offers: clipboard, drives/folders, printers, webcams, USB, smart
   cards, COM ports; where Windows key combos go; full screen or window, resizing, scaling,
   colors, connection bar; speed presets; RemoteApp or start a program; RD Gateway; admin session.
-- Passwords live in **Windows Credential Manager** or **KDE Wallet**, never in the app's files.
-  On Linux the password reaches FreeRDP through a private pipe, not the command line.
+- Passwords: on Windows in **Windows Credential Manager**; on Linux in the app's own encrypted
+  file (`~/.config/rdp-launcher/secrets.json`, key in `~/.local/share/rdp-launcher/secrets.key`,
+  both readable only by your account; no keyring needed). On Linux the password reaches
+  FreeRDP through a private pipe, not the command line.
 - **Updates** from GitHub Releases, in the app.
 
 ## Install
@@ -35,7 +37,7 @@ curl -fsSL https://github.com/IxSOFAxKing/rdp-launcher/releases/latest/download/
 ```
 
 It installs `~/.local/bin/rdp-launcher`, adds **RDP Launcher** to the app menu, and offers to
-install what it needs: `freerdp` (3.x), `libsecret` (keyring), `libnotify`, `libkscreen`.
+install what it needs: `freerdp` (3.x), `libnotify`, `libkscreen`.
 
 ### Windows client
 

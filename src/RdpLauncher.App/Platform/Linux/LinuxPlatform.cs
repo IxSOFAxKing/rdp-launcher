@@ -9,7 +9,7 @@ namespace RdpLauncher.App.Platform.Linux;
 
 /// <summary>
 /// Linux (tested target: CachyOS + KDE Plasma 6). Runs FreeRDP 3 (sdl-freerdp3 or xfreerdp3),
-/// keeps secrets in the desktop keyring (KDE Wallet / GNOME Keyring) through secret-tool,
+/// keeps secrets in its own encrypted file (no system keyring needed),
 /// and uses kscreen-doctor to read and switch the main display.
 /// </summary>
 [UnsupportedOSPlatform("windows")]
@@ -160,54 +160,29 @@ public sealed class LinuxPlatform : IPlatform
     public bool CanShowRdpNumbers => false;
     public void ShowRdpNumbers() { }
 
-    // ---------- secrets (Secret Service: KDE Wallet / GNOME Keyring) ----------
+    // ---------- secrets: the app's own encrypted file (no system keyring needed) ----------
 
-    private static string[] PasswordAttrs(Profile p) =>
-        new[] { "application", App, "kind", "password", "host", p.Host.Trim().ToLowerInvariant(), "user", p.Username.Trim() };
+    private readonly LocalSecretStore _secrets = new(
+        Path.Combine(AppPaths.Config, "secrets.json"),
+        Path.Combine(AppPaths.Data, "secrets.key"));
 
-    private static string[] KeyAttrs(Profile p) => new[] { "application", App, "kind", "helper-key", "profile", p.Id };
+    private static string PasswordName(Profile p) => LocalSecretStore.PasswordName(p.Host, p.Username);
 
-    private static void RequireSecretTool()
-    {
-        if (Shell.Which("secret-tool") is null)
-            throw new InvalidOperationException("secret-tool wasn't found. Install it with:  sudo pacman -S libsecret");
-    }
-
-    private static void Store(string label, string[] attrs, string secret)
-    {
-        RequireSecretTool();
-        var r = Shell.Run("secret-tool", new[] { "store", "--label", label }.Concat(attrs), stdin: secret, timeoutMs: 30000);
-        if (!r.Ok) throw new InvalidOperationException("Couldn't save to the keyring: " + (r.Error.Trim().Length > 0 ? r.Error.Trim() : "is KDE Wallet enabled?"));
-    }
-
-    private static string? Lookup(string[] attrs)
-    {
-        if (Shell.Which("secret-tool") is null) return null;
-        var r = Shell.Run("secret-tool", new[] { "lookup" }.Concat(attrs), timeoutMs: 30000);
-        return r.Ok && r.Output.Length > 0 ? r.Output.TrimEnd('\n') : null;
-    }
-
-    private static void Clear(string[] attrs)
-    {
-        if (Shell.Which("secret-tool") is null) return;
-        Shell.Run("secret-tool", new[] { "clear" }.Concat(attrs), timeoutMs: 15000);
-    }
-
-    public bool HasPassword(Profile p) => !string.IsNullOrWhiteSpace(p.Host) && Lookup(PasswordAttrs(p)) != null;
-    public void SavePassword(Profile p, string password) => Store($"RDP Launcher: {p.Username}@{p.Host}", PasswordAttrs(p), password);
-    public void DeletePassword(Profile p) => Clear(PasswordAttrs(p));
+    public bool HasPassword(Profile p) => !string.IsNullOrWhiteSpace(p.Host) && _secrets.Has(PasswordName(p));
+    public void SavePassword(Profile p, string password) => _secrets.Set(PasswordName(p), password);
+    public void DeletePassword(Profile p) => _secrets.Remove(PasswordName(p));
     public bool PassesPasswordToClient => true;
-    public string? GetPassword(Profile p) => Lookup(PasswordAttrs(p));
-    public string PasswordStoreName => "your KDE Wallet (through the Secret Service)";
+    public string? GetPassword(Profile p) => _secrets.Get(PasswordName(p));
+    public string PasswordStoreName => "RDP Launcher's own encrypted file (only your user account can read it)";
 
     public string ProtectHelperKey(Profile p, string key)
     {
-        Store($"RDP Launcher pairing key: {p}", KeyAttrs(p), key);
-        return "keyring";
+        _secrets.Set(LocalSecretStore.HelperKeyName(p.Id), key);
+        return "local";
     }
 
     public string? UnprotectHelperKey(Profile p) =>
-        string.IsNullOrEmpty(p.Helper.ProtectedKey) ? null : Lookup(KeyAttrs(p));
+        string.IsNullOrEmpty(p.Helper.ProtectedKey) ? null : _secrets.Get(LocalSecretStore.HelperKeyName(p.Id));
 
     // ---------- desktop integration ----------
 
