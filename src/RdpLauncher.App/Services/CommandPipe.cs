@@ -30,6 +30,7 @@ public static class CommandPipe
     {
         _ = Task.Run(async () =>
         {
+            var cleaned = false;
             while (!ct.IsCancellationRequested)
             {
                 try
@@ -43,6 +44,12 @@ public static class CommandPipe
                     onCommand(text.Length == 0 ? Array.Empty<string>() : text.Split('\u001f'));
                 }
                 catch (OperationCanceledException) { break; }
+                catch (IOException) when (!cleaned && !OperatingSystem.IsWindows())
+                {
+                    // A crashed copy can leave its socket file behind; remove it once and retry.
+                    cleaned = true;
+                    try { File.Delete(Path.Combine(Path.GetTempPath(), "CoreFxPipe_" + PipeName)); } catch { }
+                }
                 catch { await Task.Delay(500, CancellationToken.None); }
             }
         }, ct);
