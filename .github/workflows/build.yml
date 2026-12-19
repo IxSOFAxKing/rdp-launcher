@@ -16,9 +16,9 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '8.0.x'
 
@@ -55,7 +55,7 @@ jobs:
           Copy-Item scripts/install-host.ps1, scripts/uninstall-host.ps1 dist/
           Get-ChildItem dist | Format-Table Name, Length
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: rdp-launcher-${{ steps.ver.outputs.version }}
           path: dist/*
