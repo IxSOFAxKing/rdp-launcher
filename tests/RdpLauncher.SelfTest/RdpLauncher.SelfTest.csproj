@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Dependency-free test runner (dotnet run). Covers the shared logic and the helper API. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\RdpLauncher.Core\RdpLauncher.Core.csproj" />
+    <ProjectReference Include="..\..\src\RdpLauncher.Host\RdpLauncher.Host.csproj" />
+  </ItemGroup>
+</Project>

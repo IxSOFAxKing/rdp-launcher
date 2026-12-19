@@ -1,0 +1,30 @@
+<Window x:Class="RdpLauncher.Windows.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="RDP Launcher settings" Width="520" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" FontSize="13">
+    <StackPanel Margin="18">
+        <CheckBox x:Name="StartWithWindows" Content="Start RDP Launcher when I sign in to Windows" />
+        <CheckBox x:Name="StartInTray" Content="…and start it in the tray (no window)" Margin="22,4,0,4" />
+        <CheckBox x:Name="CloseToTray" Content="Closing the window keeps RDP Launcher running in the tray" />
+        <CheckBox x:Name="HotkeyEnabled" />
+        <CheckBox x:Name="CheckForUpdates" Content="Check GitHub for updates when the app starts" />
+
+        <TextBlock Text="Command line" FontWeight="SemiBold" Margin="0,14,0,4" />
+        <TextBlock TextWrapping="Wrap" Foreground="#5F6B7A" FontSize="12">
+            <Run Text="Useful for shortcuts and stream-deck buttons:" /><LineBreak />
+            <Run FontFamily="Consolas" Text="RdpLauncher.exe --connect &quot;Laptop&quot;" /><LineBreak />
+            <Run FontFamily="Consolas" Text="RdpLauncher.exe --leave-unlocked &quot;Laptop&quot;" /><LineBreak />
+            <Run FontFamily="Consolas" Text="RdpLauncher.exe --tray" />
+        </TextBlock>
+
+        <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+            <Button Content="Check for updates now" Click="CheckUpdates_Click" />
+            <Button Content="Open profiles folder" Click="OpenFolder_Click" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+            <Button Content="Cancel" IsCancel="True" />
+            <Button Content="Save" IsDefault="True" Style="{StaticResource Primary}" Click="Save_Click" Margin="0,0,0,6" />
+        </StackPanel>
+    </StackPanel>
+</Window>

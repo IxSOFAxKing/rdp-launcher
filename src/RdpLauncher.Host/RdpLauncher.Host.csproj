@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>RdpLauncherHost</AssemblyName>
+    <RootNamespace>RdpLauncher.Host</RootNamespace>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\RdpLauncher.Core\RdpLauncher.Core.csproj" />
+  </ItemGroup>
+</Project>
